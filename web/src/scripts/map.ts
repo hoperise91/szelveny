@@ -360,7 +360,7 @@ export function initMap(root: HTMLElement) {
   // Snapping cursor: near a road (SNAP_PX) the cursor becomes a ring on the nearest point of the
   // road, and hover value, highlight and click all use that point: easier than aiming a hand.
   const coarse = matchMedia("(pointer: coarse)").matches;
-  const SNAP_PX = coarse ? 18 : 12;
+  const SNAP_PX = coarse ? 14 : 6; // desktop: just past the line's own width (12 snapped too early)
   type Snap = { f: maplibregl.MapGeoJSONFeature; pt: maplibregl.Point; lngLat: maplibregl.LngLat; d: number };
   const around = (p: maplibregl.Point, r: number): [maplibregl.PointLike, maplibregl.PointLike] =>
     [[p.x - r, p.y - r], [p.x + r, p.y + r]];
