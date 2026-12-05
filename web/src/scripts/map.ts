@@ -11,7 +11,7 @@ import {
   CATEGORY_COLOR, CATEGORY_ORDER, DATA_URL, QUALITY_COLOR, SURFACE_COLOR, type IndexRow,
   type LonLat, type Quality, type Road, fetchIndex, fetchRoad, fold, formatKm, formatLength,
   locate, measure, parseQuery, qualityShares, fetchSources, surfaceClass, parseCurve, type Event,
-  roadHref,
+  roadHref, classAt, classSummary, kindAt, roadHeading,
 } from "../lib/roads";
 import { liveStrip, stripBands } from "../lib/strip";
 import { NAP_CREDIT } from "../lib/seo";
@@ -416,7 +416,7 @@ export function initMap(root: HTMLElement) {
       snapRing.setLngLat(sn.lngLat).addTo(map);
       hoverKey = sn.f.properties.k as string;
       map.setFilter("road-hover", ["==", ["get", "k"], hoverKey]);
-      const v = hoverValue(sn.pt, sn.f.properties.t as string);
+      const v = hoverValue(sn.pt, sn.f.properties.t as string, sn.f.properties.c as string | undefined);
       hoverPopup.setLngLat(sn.lngLat)
         .setHTML(v ? `<span class="hv">${esc(v)}</span>` : `<span class="hv muted">${esc(s.unknown)}</span>`)
         .addTo(map);
@@ -443,11 +443,11 @@ export function initMap(root: HTMLElement) {
   map.on("movestart", () => snapRing.remove());
   // Hover shows only the value the map is coloured by at that spot, not the road's name: its label
   // is on the map anyway (owner's choice). Values come from the tiles' attribute layers.
-  function hoverValue(pt: maplibregl.Point, t: string): string | null {
+  function hoverValue(pt: maplibregl.Point, t: string, c?: string): string | null {
     const T = s as Record<string, string>;
     const locale = lang === "hu" ? "hu-HU" : "en-GB";
     const num = (x: number, d = 1) => x.toLocaleString(locale, { maximumFractionDigits: d });
-    if (mode === "category") return cat(t);
+    if (mode === "category") return kindAt(t, c, lang, T); // M roads: autópálya / autóút there
     if (mode === "owner") return T[`owner_${OWNER_OF[t] ?? "local"}`];
     const box: [maplibregl.PointLike, maplibregl.PointLike] = [[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]];
     const at = (layer: string) => map.getLayer(layer)
@@ -877,7 +877,7 @@ export function initMap(root: HTMLElement) {
 
     view.innerHTML = `<section>${backBtn()}
       <div class="detail-head">${shield(road.ref, road.category, true)}
-        <div><h2>${esc(cat(road.category))}</h2>
+        <div><h2>${esc(roadHeading(road.category, road.expressway, lang, s as Record<string, string>))}</h2>
         <div class="small muted">${esc(road.county ? countyName(road.county) : s.national_road)}</div></div></div>
       <p class="detail-route">${esc(road.route ?? "")}</p>
       ${road.lrs.status === "osm_only" ? `<p class="note small">${esc(s.osm_only_note)}</p>` : ""}
@@ -894,7 +894,7 @@ export function initMap(root: HTMLElement) {
         ${onMap && details ? `<dt>${esc(s.km_quality)}</dt><dd>${Math.round((shares.official || shares.calibrated) * 100)}% ${esc(qual(shares.official ? "official" : "calibrated"))}
           <div class="qbar">${(["official", "calibrated", "interpolated", "estimated"] as Quality[]).map((q) =>
             `<span style="width:${shares[q] * 100}%;background:${QUALITY_COLOR[q]}"></span>`).join("")}</div></dd>` : ""}
-        ${road.road_class ? `<dt>${esc(s.road_class)}</dt><dd>${esc(road.road_class)}</dd>` : ""}
+        ${road.road_class ? `<dt>${esc(s.road_class)}</dt><dd>${esc(classSummary(road, lang))}</dd>` : ""}
         <dt>${esc(s.administrator)}</dt><dd>${esc(road.administrator ?? (s as Record<string, string>)[`owner_${OWNER_OF[road.category] ?? "local"}`])}</dd>
         ${through.length ? `<dt>${esc(s.through)}</dt><dd>${through.map((c) => esc(countyName(c))).join(", ")}</dd>` : ""}
         ${aadt.length ? `<dt>${esc(s.aadt)}</dt><dd>${Math.min(...aadt).toLocaleString()} – ${Math.max(...aadt).toLocaleString()} ${esc(s.vehicles_day)}</dd>` : ""}
@@ -963,7 +963,7 @@ export function initMap(root: HTMLElement) {
         if (e) { val = text(e[2]); src = e[3]; }
       };
       switch (d.id) {
-        case "category": val = cat(road.category); src = roadSrc; break;
+        case "category": val = kindAt(road.category, classAt(road, km), lang, T); src = roadSrc; break;
         case "eroad": { // routes can share a stretch (E60 and E68): list all
           const es = (road.attributes.eroad ?? []).filter(([f, t]) => km >= f - 1e-6 && km <= t + 1e-6);
           if (es.length) { val = [...new Set(es.map((e) => e[2]))].sort().join(", "); src = es[0][3]; }

@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { countyName } from "../lib/counties";
 import { CONTACT_EMAIL, routes, strings, type Lang } from "../lib/i18n";
-import { type IndexRow, hasStaticPage, roadHref } from "../lib/roads";
+import { type IndexRow, hasStaticPage, roadHeading, roadHref } from "../lib/roads";
 import { breadcrumbs, roadDescription, roadTitle } from "../lib/seo";
 
 // Without `row`: the client-only page /ut/?r=KEY (roads without a static page; not indexed).
@@ -46,7 +46,7 @@ if (row) {
         <p class="small"><a href={`${routes[lang].map}?r=${encodeURIComponent(row[0])}`}>← {s.open_on_map}</a></p>
         <div class="rp-head">
           <span class="shield lg" data-cat={row[3]}>{row[1]}</span>
-          <div><h1><span class="visually-hidden">{row[1]} · </span>{S[`cat_${row[3]}`] ?? row[3]}</h1>
+          <div><h1><span class="visually-hidden">{row[1]} · </span>{roadHeading(row[3], row[8], lang, S)}</h1>
             <div class="muted">{row[2] ? countyName(row[2]) : s.national_road}</div></div>
         </div>
         <p class="rp-route">{row[4]}</p>

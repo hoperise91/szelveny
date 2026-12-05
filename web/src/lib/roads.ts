@@ -19,6 +19,8 @@ export interface Road {
   km_to: number | null;
   length_official: number | null;
   road_class?: string | null;      // NAP's category name: 'autópálya', 'II. rendű főút', …
+  road_classes?: [string, number][]; // roads with several classes: [[class, km], …], longest first
+  expressway?: string;             // M roads: 'autópálya', 'autóút' or 'autóút / autópálya'
   administrator?: string | null;   // kezelő (NAP)
   lrs: { status: string | null; path_km: number | null; control_points: number; controls?: number[] };
   bbox: [number, number, number, number] | null;
@@ -29,9 +31,9 @@ export interface Road {
   objects?: [number, string, string | null, string | null, Record<string, unknown> | null][];
 }
 
-// [key, ref, county, category, route, bbox, status, counties passed through]
+// [key, ref, county, category, route, bbox, status, counties passed through, M roads' kind]
 export type IndexRow = [string, string, string | null, string, string,
-  [number, number, number, number] | null, string, string[]];
+  [number, number, number, number] | null, string, string[], string?];
 
 export interface Source {
   id: string; name: string; url: string | null; licence: string;
@@ -45,6 +47,54 @@ export const CATEGORY_COLOR: Record<string, string> = {
   ramp: "#6d8fc7", rest: "#9aa5b1", cycle: "#2a9d8f", local: "#7c7c7c",
 };
 export const CATEGORY_ORDER = ["M", "F", "OK", "BK", "ramp", "rest", "cycle", "local"];
+
+// NAP's road classes (kutka) in English; the data keeps NAP's Hungarian names.
+const CLASS_EN: Record<string, string> = {
+  "autópálya": "motorway", "autóút": "expressway",
+  "I. rendű főút": "first-class main road", "II. rendű főút": "second-class main road",
+  "összekötő út": "connecting road", "bekötő út": "access road",
+  "állomáshoz vezető bekötő út": "station access road",
+  "autópálya vagy autóút csomóponti ága": "motorway or expressway junction ramp",
+  "egyéb csomóponti ág": "other junction ramp", "kerékpárút": "cycle path",
+  "gyorsforgalmi utak pihenő útja": "rest-area road",
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const EXPRESSWAY_CLASSES = ["autópálya", "autóút"];
+
+/** NAP class name in the page's language ('autóút' -> 'expressway' in English). */
+export function classLabel(cls: string, lang: string): string {
+  return lang === "en" ? CLASS_EN[cls] ?? cls : cls;
+}
+
+/** The heading for a road: an M road's kind ('Autópálya', 'Autóút / autópálya'), else the category. */
+export function roadHeading(category: string, expressway: string | null | undefined, lang: string,
+                            strings: Record<string, string>): string {
+  if (category === "M" && expressway) {
+    return cap(expressway.split(" / ").map((c) => classLabel(c, lang)).join(" / "));
+  }
+  return strings[`cat_${category}`] ?? category;
+}
+
+/** The road's class(es) for the facts list: 'autópálya', or 'autóút 133 km · autópálya 31 km'. */
+export function classSummary(road: Road, lang: string): string {
+  if (road.road_classes && road.road_classes.length > 1) {
+    return road.road_classes.map(([c, km]) => `${classLabel(c, lang)} ${formatLength(km, lang)}`).join(" · ");
+  }
+  return road.road_class ? classLabel(road.road_class, lang) : "";
+}
+
+/** NAP's class at one km: the road_class event there, else the road's class. */
+export function classAt(road: Road, km: number): string | null {
+  const e = (road.attributes.road_class ?? []).find(([f, t]) => km >= f - 1e-6 && km <= t + 1e-6);
+  return e?.[2] ?? road.road_class ?? null;
+}
+
+/** Capitalised class or category for a spot on the road: expressway classes name the kind there. */
+export function kindAt(category: string, cls: string | null | undefined, lang: string,
+                       strings: Record<string, string>): string {
+  if (cls && EXPRESSWAY_CLASSES.includes(cls)) return cap(classLabel(cls, lang));
+  return strings[`cat_${category}`] ?? category;
+}
 
 export const QUALITY_COLOR: Record<Quality, string> = {
   official: "#00563b", calibrated: "#1a9850", interpolated: "#e6a100", estimated: "#d73027",

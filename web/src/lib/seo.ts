@@ -1,7 +1,7 @@
 // Titles, descriptions and JSON-LD for prerendered pages. Pure functions (no I/O).
 import { countyName } from "./counties";
 import { AUTHOR, CONTACT_EMAIL, routes, strings, type Lang } from "./i18n";
-import type { IndexRow } from "./roads";
+import { type IndexRow, roadHeading } from "./roads";
 
 export const SITE: string = import.meta.env.PUBLIC_SITE_URL || "https://szelvenykm.hu";
 /** Credit line for NAP data (ÁSZF §32; always shown, though attribution isn't required). */
@@ -30,9 +30,9 @@ export function roadTitle(row: IndexRow, lang: Lang): string {
 }
 
 export function roadDescription(row: IndexRow, lang: Lang): string {
-  const [, ref, county, cat, route, , , through] = row;
+  const [, ref, county, cat, route, , , through, kind] = row;
   const s = strings[lang];
-  const name = `${ref} (${catName(lang, cat).toLowerCase()})`;
+  const name = `${ref} (${roadHeading(cat, kind, lang, strings[lang] as Record<string, string>).toLowerCase()})`;
   const where = county ? ` ${s.meta_road_in_county} ${countyName(county)}${lang === "en" ? " county" : ""}` : "";
   const r = clean(route);
   const crosses = !county && through?.length

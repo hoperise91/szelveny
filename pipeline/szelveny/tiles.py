@@ -76,6 +76,39 @@ EVENT_GEOM_SQL = """
     WHERE e.type = %s AND """ + PREFERRED_SQL
 
 
+# NAP's expressway class (autópálya or autóút) of each road segment, for the map's hover: the
+# road_class event covering the segment where the road has several classes, else the road's.
+EXPRESSWAY_CLASSES = ("autópálya", "autóút")
+SEGMENT_EXPRESSWAY_SQL = f"""(SELECT c FROM (SELECT coalesce(
+        (SELECT e.value FROM szelveny.attribute_event e
+         WHERE e.road_id = s.road_id AND e.type = 'road_class'
+           AND e.km_from <= s.km_from + 0.001 AND e.km_to >= s.km_to - 0.001
+           AND coalesce(e.carriageway, s.carriageway) = s.carriageway
+         ORDER BY e.km_to - e.km_from LIMIT 1),
+        r.road_class) AS c) x
+    WHERE c IN {EXPRESSWAY_CLASSES!r})"""
+
+
+def class_mix(events: list) -> list:
+    """[[km_from, km_to, class, source], …] -> [[class, km], …], longest first.
+
+    Only for roads with more than one class (they alone have road_class events)."""
+    km: dict[str, float] = {}
+    for f, t, value, _src in events:
+        km[value] = km.get(value, 0.0) + (t - f)
+    return [[c, round(k, 1)] for c, k in sorted(km.items(), key=lambda kv: -kv[1])]
+
+
+def expressway_heading(category: str, road_class: str | None, mix: list) -> str | None:
+    """The M road's kind for headings: 'autópálya', 'autóút', or 'autóút / autópálya' (longest
+    first) where the road has stretches of both. None for other roads."""
+    if category != "M":
+        return None
+    kinds = [c for c, _ in mix if c in EXPRESSWAY_CLASSES] or (
+        [road_class] if road_class in EXPRESSWAY_CLASSES else [])
+    return " / ".join(kinds) or None
+
+
 def _geojsonseq(conn, path: Path, sql: str, params=()) -> int:
     n = 0
     with open(path, "w", encoding="utf-8") as f:
@@ -93,8 +126,9 @@ def export_tiles(conn, tmp: Path) -> None:
         SELECT json_build_object(
             'type', 'Feature',
             'tippecanoe', json_build_object('minzoom', {minzoom}),
-            'properties', json_build_object('k', {ROAD_KEY_SQL}, 'r', r.ref, 't', r.category,
-                                            'q', s.km_quality, 'f', s.km_from, 'e', s.km_to),
+            'properties', json_strip_nulls(json_build_object(
+                'k', {ROAD_KEY_SQL}, 'r', r.ref, 't', r.category,
+                'q', s.km_quality, 'f', s.km_from, 'e', s.km_to, 'c', {SEGMENT_EXPRESSWAY_SQL})),
             'geometry', ST_AsGeoJSON(s.geom, {COORD_DECIMALS})::json)
         FROM szelveny.road_segment s JOIN szelveny.road r USING (road_id)""")
     for layer, typ, value in (("surface", "surface", SURFACE_CLASS_SQL),
@@ -230,12 +264,20 @@ def export_roads(conn) -> int:
             "attributes": attrs.get(road_id, {}),
             "objects": objects.get(road_id, []),  # [km, type, name, ref, details]
         }
+        mix = class_mix(doc["attributes"].get("road_class", []))
+        if len(mix) > 1:
+            doc["road_classes"] = mix  # [[class, km], …], longest first
+        heading = expressway_heading(category, road_class, mix)
+        if heading:
+            doc["expressway"] = heading
         short = route.split(" | ")[0] if route else ""
         through = geo_counties.get(road_id, []) if county is None else []
         if through:
             doc["through"] = through
-        index.append([key, ref, county, category, short[:140],
-                      doc["bbox"], status or "no_geometry", through])
+        row = [key, ref, county, category, short[:140], doc["bbox"], status or "no_geometry", through]
+        if heading:
+            row.append(heading)  # M roads: 'autópálya', 'autóút' or 'autóút / autópálya'
+        index.append(row)
         (roads_dir / f"{key}.json").write_text(
             json.dumps(doc, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 

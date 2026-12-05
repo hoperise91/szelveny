@@ -102,6 +102,28 @@ def build(conn) -> None:
         FROM sec s JOIN szelveny.road r ON r.ref = s.kszam AND r.source_id = 'nap'
         WHERE s.kezelo IS NOT NULL AND s.t >= s.f
     """, params)
+    # NAP's class along the road, where a road has more than one (M4: autópálya and autóút
+    # stretches; road 61: an autóút stretch on a main road). road.road_class keeps the class
+    # with the most length; these events say which stretch is which. Consecutive sections of
+    # one class on one carriageway are merged into one event.
+    conn.execute("""
+        INSERT INTO szelveny.attribute_event (road_id, km_from, km_to, type, value, carriageway,
+                                              source_id, source_date, licence)
+        SELECT r.road_id, round(min(x.f), 3), round(max(x.t), 3), 'road_class', k.class,
+               x.carriageway, 'nap', %(date)s, %(licence)s
+        FROM (SELECT y.*, sum(y.brk) OVER (PARTITION BY y.kszam, y.carriageway
+                                           ORDER BY y.f, y.t, y.id) AS grp
+              FROM (SELECT s.id, s.kszam, s.carriageway, s.kutka, s.f, s.t,
+                           CASE WHEN s.kutka IS DISTINCT FROM lag(s.kutka) OVER w
+                                  OR abs(s.f - lag(s.t) OVER w) > 0.001 THEN 1 ELSE 0 END AS brk
+                    FROM sec s
+                    WHERE s.t >= s.f AND s.kszam IN (SELECT kszam FROM sec GROUP BY kszam
+                                                     HAVING count(DISTINCT kutka) > 1)
+                    WINDOW w AS (PARTITION BY s.kszam, s.carriageway ORDER BY s.f, s.t, s.id)) y) x
+        JOIN kutka k ON k.kutka = x.kutka
+        JOIN szelveny.road r ON r.ref = x.kszam AND r.source_id = 'nap'
+        GROUP BY r.road_id, x.carriageway, k.class, x.grp
+    """, params)
 
 
 def _nap_manifest() -> dict:

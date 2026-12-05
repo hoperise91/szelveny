@@ -23,4 +23,5 @@ ALTER TABLE attribute_event ADD CONSTRAINT attribute_event_carriageway_check CHE
 ALTER TABLE attribute_event DROP CONSTRAINT IF EXISTS attribute_event_type_check;
 ALTER TABLE attribute_event ADD CONSTRAINT attribute_event_type_check CHECK (type IN
     ('surface', 'lanes', 'maxspeed', 'aadt', 'width', 'bridge', 'tunnel', 'works', 'ten_t', 'eroad',
-     'curve', 'built_up', 'oneway', 'truck_restriction', 'administrator'));
+     'curve', 'built_up', 'oneway', 'truck_restriction', 'administrator',
+     'road_class'));

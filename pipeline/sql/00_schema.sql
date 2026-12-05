@@ -72,7 +72,8 @@ CREATE TABLE attribute_event (
     km_to        numeric(9,3) NOT NULL,
     type         text NOT NULL CHECK (type IN
                    ('surface', 'lanes', 'maxspeed', 'aadt', 'width', 'bridge', 'tunnel', 'works', 'ten_t', 'eroad',
-                    'curve', 'built_up', 'oneway', 'truck_restriction', 'administrator')),
+                    'curve', 'built_up', 'oneway', 'truck_restriction', 'administrator',
+                    'road_class')),
     value        text NOT NULL,
     carriageway  smallint CHECK (carriageway IN (0, 1, 2)),   -- NAP pkod; NULL: whole road
     source_id    text NOT NULL REFERENCES source,

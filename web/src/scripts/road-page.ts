@@ -7,14 +7,14 @@ import { countyName } from "../lib/counties";
 import { MAPLIBRE_HU, type Strings } from "../lib/i18n";
 import {
   CATEGORY_COLOR, type Quality, type Road, type Source, fetchRoad, fetchSources,
-  formatKm, formatLength, hasStaticPage, parseQuery, qualityShares,
+  formatKm, formatLength, hasStaticPage, parseQuery, qualityShares, classLabel, classSummary, roadHeading,
 } from "../lib/roads";
 import { liveStrip } from "../lib/strip";
 
 const BASEMAP = "https://tiles.openfreemap.org/styles/positron";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const ATTR_ORDER = ["surface", "width", "lanes", "maxspeed", "aadt", "built_up", "oneway", "truck_restriction",
-  "bridge", "tunnel", "administrator", "eroad"];
+  "bridge", "tunnel", "road_class", "administrator", "eroad"];
 // Objects along the road, in this order; km posts are only counted.
 const OBJECT_ORDER = ["junction", "rest_area", "bridge", "level_crossing", "border", "toll", "ferry"];
 
@@ -54,7 +54,7 @@ export async function initRoadPage(root: HTMLElement) {
     <p class="small"><a href="${mapUrl}?r=${encodeURIComponent(road.key)}">← ${esc(s.open_on_map)}</a></p>
     <div class="rp-head">
       <span class="shield lg" data-cat="${esc(road.category)}">${esc(road.ref)}</span>
-      <div><h1><span class="visually-hidden">${esc(road.ref)} · </span>${esc(S[`cat_${road.category}`] ?? road.category)}</h1>
+      <div><h1><span class="visually-hidden">${esc(road.ref)} · </span>${esc(roadHeading(road.category, road.expressway, lang, S))}</h1>
         <div class="muted">${esc(road.county ? countyName(road.county) : s.national_road)}</div></div>
     </div>
     <p class="rp-route">${esc(road.route ?? "")}</p>
@@ -70,7 +70,7 @@ export async function initRoadPage(root: HTMLElement) {
           ${onMap && details ? `<dt>${esc(s.km_quality)}</dt><dd>${(["official", "calibrated", "interpolated", "estimated"] as Quality[])
             .filter((q) => shares[q] > 0.005)
             .map((q) => `<span class="q" data-q="${q}">${Math.round(shares[q] * 100)}% ${esc(S[`q_${q}`])}</span>`).join("<br>")}</dd>` : ""}
-          ${road.road_class ? `<dt>${esc(s.road_class)}</dt><dd>${esc(road.road_class)}</dd>` : ""}
+          ${road.road_class ? `<dt>${esc(s.road_class)}</dt><dd>${esc(classSummary(road, lang))}</dd>` : ""}
           ${road.administrator ? `<dt>${esc(s.administrator)}</dt><dd>${esc(road.administrator)}</dd>` : ""}
           ${road.through?.length ? `<dt>${esc(s.through)}</dt><dd>${road.through.map((c) => esc(countyName(c))).join(", ")}</dd>` : ""}
         </dl>
@@ -94,7 +94,7 @@ export async function initRoadPage(root: HTMLElement) {
             <th>${esc(s.value)}</th><th>${esc(s.source)}</th><th>${esc(s.date)}</th><th>${esc(s.licence)}</th></tr></thead><tbody>
           ${ev.map(([f, to, v, sid]) => {
             const so = src.get(sid);
-            return `<tr><td class="num">${formatKm(f)}</td><td class="num">${formatKm(to)}</td><td>${esc(v)}</td>
+            return `<tr><td class="num">${formatKm(f)}</td><td class="num">${formatKm(to)}</td><td>${esc(t === "road_class" ? classLabel(v, lang) : v)}</td>
               <td>${esc(so?.name ?? sid)}</td><td class="mono small">${esc(so?.version ?? "")}</td><td class="small">${esc(so?.licence ?? "")}</td></tr>`;
           }).join("")}</tbody></table></div></details>`;
       }).join("")}` : ""}
