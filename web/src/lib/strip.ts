@@ -36,7 +36,7 @@ export function bands(road: Road, s: Strings): Band[] {
     items: ev("lanes").map(([f, t, v]) => {
       const n = parseInt(v, 10);
       const shade = ["#d8d3c8", "#b8b0a0", "#8c826e", "#5f5646", "#3b342a"][Math.min(Math.max(n, 1), 5) - 1];
-      return { f, t, color: shade ?? "#a3a3a3", text: `${v} ${s.lanes.toLowerCase()}` };
+      return { f, t, color: shade ?? "#a3a3a3", text: `${v} ${n === 1 ? s.lane_one : s.lane_many}` };
     }),
   });
   out.push({

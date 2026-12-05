@@ -464,7 +464,7 @@ export function initMap(root: HTMLElement) {
       const w = at("width");
       if (w != null) return `${num(Number(w))} m`;
       const l = at("lanes");  // estimate: lanes × 3.5 m (M, F) or 3.0 m (other roads)
-      return l != null ? `≈ ${num(Number(l) * (["M", "F"].includes(t) ? 3.5 : 3.0))} m · ${l} ${s.lanes.toLowerCase()}` : null;
+      return l != null ? `≈ ${num(Number(l) * (["M", "F"].includes(t) ? 3.5 : 3.0))} m · ${l} ${Number(l) === 1 ? s.lane_one : s.lane_many}` : null;
     }
     return null;
   }
