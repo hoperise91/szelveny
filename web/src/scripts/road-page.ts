@@ -8,8 +8,10 @@ import { MAPLIBRE_HU, type Strings } from "../lib/i18n";
 import {
   CATEGORY_COLOR, type Quality, type Road, type Source, fetchRoad, fetchSources,
   formatKm, formatLength, hasStaticPage, parseQuery, qualityShares, classLabel, classSummary, roadHeading,
+  sisterHref, SISTER_SITES,
 } from "../lib/roads";
 import { liveStrip } from "../lib/strip";
+import { liveProfile } from "../lib/profile";
 
 const BASEMAP = "https://tiles.openfreemap.org/styles/positron";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -72,6 +74,9 @@ export async function initRoadPage(root: HTMLElement) {
             .map((q) => `<span class="q" data-q="${q}">${Math.round(shares[q] * 100)}% ${esc(S[`q_${q}`])}</span>`).join("<br>")}</dd>` : ""}
           ${road.road_class ? `<dt>${esc(s.road_class)}</dt><dd>${esc(classSummary(road, lang))}</dd>` : ""}
           ${road.administrator ? `<dt>${esc(s.administrator)}</dt><dd>${esc(road.administrator)}</dd>` : ""}
+          ${(road.sister ?? []).map(([k, site, key, ref, c]) => { const href = sisterHref(site, key, c, lang);
+            return href ? `<dt>${esc(s.continues_abroad)}</dt><dd><a href="${esc(href)}" rel="noopener">${esc(
+              s.continues_as.replace("{ref}", ref).replace("{site}", SISTER_SITES[site].name))} →</a><br><span class="mono small muted">km ${formatKm(k)}</span></dd>` : ""; }).join("")}
           ${road.through?.length ? `<dt>${esc(s.through)}</dt><dd>${road.through.map((c) => esc(countyName(c))).join(", ")}</dd>` : ""}
         </dl>
         ${onMap ? `<form class="rp-goto" id="rp-goto"><input inputmode="decimal" aria-label="${esc(s.go_to_km)}"
@@ -83,6 +88,9 @@ export async function initRoadPage(root: HTMLElement) {
     ${onMap ? `<h2>${esc(s.strip_title)}</h2>
       <div class="card rp-strip"><div id="rp-strip"></div></div>
       <p class="rp-note">${esc(s.strip_note)}</p>` : ""}
+
+    ${onMap && road.profile ? `<h2>${esc(s.profile_title)}</h2>
+      <div class="card rp-strip"><div id="rp-profile"></div></div>` : ""}
 
     ${objectsSection(road, s)}
 
@@ -102,6 +110,8 @@ export async function initRoadPage(root: HTMLElement) {
 
   if (!onMap) return;
   liveStrip(root.querySelector<HTMLElement>("#rp-strip")!, road, s, { hide: details ? [] : ["quality"] });
+  const profileEl = root.querySelector<HTMLElement>("#rp-profile");
+  if (profileEl) liveProfile(profileEl, road, s, lang);
   root.querySelector("#rp-goto")!.addEventListener("submit", (e) => {
     e.preventDefault();
     const v = (e.currentTarget as HTMLFormElement).querySelector("input")!.value;

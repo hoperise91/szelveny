@@ -39,6 +39,16 @@ jobs:
       - name: Start PostGIS
         run: make db-up
 
+      # Copernicus DEM GLO-30 (~1 GB, static): kept in the Actions cache, downloaded only once.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw/copdem
+          key: copdem-glo30-hu-v1
+
+      - name: Terrain model for gradients (cached)
+        run: |
+          timeout 3600 make download SOURCES=copdem || echo "copdem: download failed, gradients skipped this week"
+
       - name: Download and import public sources
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -78,7 +88,7 @@ jobs:
           # OSM-only numbered roads: a pass that keeps every 5th milestone out of calibration and
           # measures the error at them (holdout.json → accuracy.json); then the full build.
           make lrs ARGS=--holdout
-          make lrs local attributes objects qa tiles
+          make lrs local attributes objects gradient sister qa tiles
 
       - name: Unit tests
         run: make test

@@ -127,6 +127,11 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .strip .label { font: 500 12.5px var(--font-body); fill: var(--ink-2); }
 .strip rect[data-tip] { cursor: default; }
 .strip rect[data-tip]:hover { opacity: .8; }
+.profile { display: block; max-width: 100%; height: auto; }
+.profile .grid { stroke: var(--line); stroke-width: 1; }
+.profile .tick { font: 10.5px var(--font-mono); fill: var(--ink-3); }
+.profile .pf-area { fill: #b08a5a; opacity: .25; }
+.profile .pf-line { fill: none; stroke: #8a6a40; stroke-width: 1.6; stroke-linejoin: round; }
 
 /* ---- content pages ---- */
 .page { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }

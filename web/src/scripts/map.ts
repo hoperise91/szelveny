@@ -11,7 +11,7 @@ import {
   CATEGORY_COLOR, CATEGORY_ORDER, DATA_URL, QUALITY_COLOR, SURFACE_COLOR, type IndexRow,
   type LonLat, type Quality, type Road, fetchIndex, fetchRoad, fold, formatKm, formatLength,
   locate, measure, parseQuery, qualityShares, fetchSources, surfaceClass, parseCurve, type Event,
-  roadHref, classAt, classSummary, kindAt, roadHeading,
+  roadHref, sisterHref, SISTER_SITES, GRADIENT_COLOR, GRADIENT_LABEL, parseGradient, classAt, classSummary, kindAt, roadHeading,
 } from "../lib/roads";
 import { liveStrip, stripBands } from "../lib/strip";
 import { NAP_CREDIT } from "../lib/seo";
@@ -272,6 +272,9 @@ export function initMap(root: HTMLElement) {
         "line-color": widthColor(["*", ["to-number", ["get", "v"], 0], LANE_WIDTH]) } }, before);
     map.addLayer({ id: "width", type: "line", source: "szelveny", "source-layer": "width", layout: { ...line, visibility: "none" },
       paint: { "line-width": width(1.5, 1), "line-color": widthColor(["to-number", ["get", "v"], 0]) } }, before);
+    map.addLayer({ id: "gradient", type: "line", source: "szelveny", "source-layer": "gradient", layout: { ...line, visibility: "none" },
+      paint: { "line-width": width(1.15), "line-color": [
+        "match", ["get", "v"], ...GRADIENT_COLOR.flatMap((c, i) => [i, c]), "#a3a3a3"] as unknown as ExpressionSpecification } }, before);
     map.addLayer({ id: "sel-line", type: "line", source: "sel", layout: line,
       paint: { "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 3, 14, 8] } }, before);
     for (const c of Object.keys(CATEGORY_COLOR)) {
@@ -459,6 +462,7 @@ export function initMap(root: HTMLElement) {
       if (v == null) return null;
       return /^\d+$/.test(String(v)) ? `${v} km/h` : String(v);
     }
+    if (mode === "gradient") { const v = at("gradient"); return v != null ? GRADIENT_LABEL[Number(v)] ?? null : GRADIENT_LABEL[0]; }
     if (mode === "aadt") { const v = at("aadt"); return v != null ? `${num(Number(v), 0)} ${s.vehicles_day}` : null; }
     if (mode === "width") {
       const w = at("width");
@@ -651,8 +655,10 @@ export function initMap(root: HTMLElement) {
   function applyMode() {
     if (!map.getLayer("roads")) return;
     const neutral = darkBackground() ? "#9a958a" : "#cdc6b8";
-    map.setPaintProperty("roads", "line-color", mode === "category" ? catColor : mode === "owner" ? ownerColor : neutral);
-    const shown: Record<string, Mode> = { surface: "surface", maxspeed: "maxspeed", aadt: "aadt", lanes: "width", width: "width" };
+    // gradient tiles hold only stretches ≥ 3 %: the road itself is drawn in the flat colour
+    map.setPaintProperty("roads", "line-color", mode === "category" ? catColor : mode === "owner" ? ownerColor
+      : mode === "gradient" ? GRADIENT_COLOR[0] : neutral);
+    const shown: Record<string, Mode> = { surface: "surface", maxspeed: "maxspeed", aadt: "aadt", lanes: "width", width: "width", gradient: "gradient" };
     for (const [id, m] of Object.entries(shown)) map.setLayoutProperty(id, "visibility", m === mode ? "visible" : "none");
     const row = (color: string, label: string, h = 5) =>
       `<div class="row"><span class="sw" style="background:${color};height:${h}px"></span>${esc(label)}</div>`;
@@ -672,6 +678,8 @@ export function initMap(root: HTMLElement) {
     if (mode === "width") html = WIDTH_STEPS.map(([m, c], i) => row(c,
       i === 0 ? `< ${WIDTH_STEPS[1][0]} m` : i === WIDTH_STEPS.length - 1 ? `≥ ${m} m` : `${m}–${WIDTH_STEPS[i + 1][0]} m`)).join("")
       + `<div class="small muted" style="max-width:220px;margin-top:4px">${esc(s.width_note)}</div>`;
+    if (mode === "gradient") html = GRADIENT_COLOR.map((c, i) => row(c, GRADIENT_LABEL[i])).join("")
+      + `<div class="small muted" style="max-width:220px;margin-top:4px">${esc(s.gradient_note)}</div>`;
     legend.innerHTML = html;
   }
 
@@ -871,9 +879,10 @@ export function initMap(root: HTMLElement) {
     const through = road.through ?? [];
     const srcIds = new Set(Object.values(road.attributes).flat().map((e) => e[3]));
     // The strip shows the ticked data types that are drawn along the road.
-    const stripOnly = ["surface", "lanes", "maxspeed", "aadt", "structures", "curve"].filter((id) => shownData.has(id as DataId));
+    const stripOnly = ["surface", "lanes", "maxspeed", "aadt", "structures", "curve", "gradient"].filter((id) => shownData.has(id as DataId));
     const stripLabels = onMap ? stripBands(road, s, { compact: true, only: stripOnly }).map((b) => b.label) : [];
-    const sources = [srcIds.has("nap") ? NAP_CREDIT : "", onMap ? "© OpenStreetMap (ODbL)" : ""].filter(Boolean);
+    const sources = [srcIds.has("nap") ? NAP_CREDIT : "", onMap ? "© OpenStreetMap (ODbL)" : "",
+      srcIds.has("copdem") ? "Copernicus WorldDEM-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, COPERNICUS, EU/ESA)" : ""].filter(Boolean);
 
     view.innerHTML = `<section>${backBtn()}
       <div class="detail-head">${shield(road.ref, road.category, true)}
@@ -897,6 +906,9 @@ export function initMap(root: HTMLElement) {
         ${road.road_class ? `<dt>${esc(s.road_class)}</dt><dd>${esc(classSummary(road, lang))}</dd>` : ""}
         <dt>${esc(s.administrator)}</dt><dd>${esc(road.administrator ?? (s as Record<string, string>)[`owner_${OWNER_OF[road.category] ?? "local"}`])}</dd>
         ${through.length ? `<dt>${esc(s.through)}</dt><dd>${through.map((c) => esc(countyName(c))).join(", ")}</dd>` : ""}
+        ${(road.sister ?? []).map(([k, site, key, ref, c]) => { const href = sisterHref(site, key, c, lang);
+          return href ? `<dt>${esc(s.continues_abroad)}</dt><dd><a href="${esc(href)}" rel="noopener">${esc(
+            s.continues_as.replace("{ref}", ref).replace("{site}", SISTER_SITES[site].name))} →</a> <span class="mono small muted">km ${formatKm(k)}</span></dd>` : ""; }).join("")}
         ${aadt.length ? `<dt>${esc(s.aadt)}</dt><dd>${Math.min(...aadt).toLocaleString()} – ${Math.max(...aadt).toLocaleString()} ${esc(s.vehicles_day)}</dd>` : ""}
       </dl>
       ${onMap ? `<form class="goto" id="goto"><input inputmode="decimal" placeholder="${esc(s.go_to_km)}, ${formatKm(((road.km_from ?? 0) + (road.km_to ?? 0)) / 2)}" aria-label="${esc(s.go_to_km)}"/>
@@ -940,7 +952,8 @@ export function initMap(root: HTMLElement) {
   function srcText(id: string): string {
     const v = sourceVersion[id];
     const date = v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? (lang === "hu" ? v.replace(/-/g, ". ") + "." : v) : v;
-    const name = id === "osm" ? "OpenStreetMap" : id === "nap" ? "NAP" : id === "kresz" ? "KRESZ 26. § (NAP)" : id;
+    const name = id === "osm" ? "OpenStreetMap" : id === "nap" ? "NAP" : id === "kresz" ? "KRESZ 26. § (NAP)"
+      : id === "copdem" ? "Copernicus DEM" : id;
     return `${name}${date ? ` · ${date}` : ""}`;
   }
 
@@ -996,6 +1009,16 @@ export function initMap(root: HTMLElement) {
             const p = parseCurve(c[2]);
             val = `${T[`curve_${p.side}`]}, R ≈ ${p.r} m (${T[`c_${p.cls}`]})`; src = c[3];
           } else if (road.attributes.curve) { val = s.curve_straight; src = "osm"; }
+          break;
+        }
+        case "gradient": {
+          const g = ev("gradient");
+          if (g) {
+            const p = parseGradient(g[2]);
+            const pct = Math.abs(p.pct).toLocaleString(locale, { maximumFractionDigits: 1 });
+            val = p.cls === 0 ? `${pct} % (${GRADIENT_LABEL[0]})` : `${pct} % ${p.pct > 0 ? s.gradient_up : s.gradient_down}`;
+            src = g[3];
+          }
           break;
         }
         case "maxspeed": {

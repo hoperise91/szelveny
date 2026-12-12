@@ -17,7 +17,7 @@ RUN  := cd pipeline && ../$(PY) -m
 SOURCES ?=   # e.g. make download SOURCES=osm (default: all)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check-tools db-up db-down db-reset psql download import nap reference lrs local attributes objects qa tiles web-dev web-build refresh deploy-data snapshot-raw restore-raw fetch-install fetch-uninstall test
+.PHONY: help setup check-tools db-up db-down db-reset psql download import nap reference lrs local attributes objects gradient sister qa tiles web-dev web-build refresh deploy-data snapshot-raw restore-raw fetch-install fetch-uninstall test
 
 help: ## Show this help
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -74,6 +74,12 @@ attributes: setup db-up ## Surface, lanes, speed, bridges, curves onto road km r
 
 objects: setup db-up ## Level crossings, interchanges, borders, tolls, ferries placed on road km (after lrs)
 	$(RUN) szelveny.objects
+
+gradient: setup db-up ## Gradient and height profiles from Copernicus DEM (after attributes; SOURCES=copdem)
+	$(RUN) szelveny.gradient
+
+sister: setup db-up ## Roads that continue on Bornă across the border (after lrs)
+	$(RUN) szelveny.sister
 
 qa: setup db-up ## Gap and coverage report (data/out/qa/)
 	$(RUN) szelveny.qa

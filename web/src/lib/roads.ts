@@ -29,6 +29,8 @@ export interface Road {
   through?: string[]; // counties passed through (ISO 3166-2:HU)
   // [km, type, name, ref, details: bridge capacity and limits, rest-area side and places, …]
   objects?: [number, string, string | null, string | null, Record<string, unknown> | null][];
+  sister?: [number, string, string, string, string | null][]; // [km, site, key, ref, category]
+  profile?: { km: (number | null)[]; h: (number | null)[]; up: number; down: number }; // DEM, m
 }
 
 // [key, ref, county, category, route, bbox, status, counties passed through, M roads' kind]
@@ -298,4 +300,27 @@ export const CURVE_COLOR: Record<string, string> = {
 export function parseCurve(v: string): { cls: string; r: number; side: "L" | "R"; turn: number } {
   const [cls, r, side, turn] = v.split(":");
   return { cls, r: Number(r), side: side === "L" ? "L" : "R", turn: Number(turn) };
+}
+
+// Gradient (NVDB classes): event value '<class>:<mean %, signed in the km direction>'.
+export const GRADIENT_CLASSES = ["0_3", "3_5", "5_7", "7_10", "10_"] as const;
+export const GRADIENT_COLOR = ["#9cc98a", "#f2d15c", "#ef9a45", "#d64b3d", "#7a1f12"];
+export const GRADIENT_LABEL = ["< 3 %", "3–5 %", "5–7 %", "7–10 %", "> 10 %"];
+export function parseGradient(v: string): { cls: number; pct: number } {
+  const [c, pct] = v.split(":");
+  return { cls: Math.max(GRADIENT_CLASSES.indexOf(c as never), 0), pct: Number(pct) };
+}
+
+// The sister site across the border (Bornă, Romania): where a road continues.
+export const SISTER_SITES: Record<string, { name: string; url: string; road: Record<string, string>;
+  enCategories: Set<string> }> = {
+  borna: { name: "Bornă", url: "https://bornakm.ro", road: { hu: "/drum/", en: "/en/road/" },
+    enCategories: new Set(["A", "DX", "DN", "V", "DJ"]) },
+};
+export function sisterHref(site: string, key: string, category: string | null, lang: string): string | null {
+  const s = SISTER_SITES[site];
+  if (!s) return null;
+  const base = `${s.url}${s.road[lang] ?? s.road.hu}`;
+  return lang !== "en" || (category && s.enCategories.has(category))
+    ? `${base}${encodeURIComponent(key)}/` : `${base}?r=${encodeURIComponent(key)}`;
 }

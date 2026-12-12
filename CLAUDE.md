@@ -50,6 +50,7 @@ Every new source gets a manifest (`data/raw/<source>/manifest.json`) with licenc
 - OSM/Overture-derived layers: ODbL (share-alike). **Keep them in separate files from NAP and other non-ODbL layers**, so neither licence is forced onto the other.
 - NAP layers: ÁSZF §32, credited as above.
 - Magyar Közút annual road tables on kozadatportal.hu: **CC Non-Commercial**. Keep them separate and label them non-commercial in downloads.
+- Copernicus DEM GLO-30 (gradients, height profiles): GLO-30-F "Full, Free & Open" licence (`docs/legal/Copernicus_DEM_licences_2026-12-12.pdf`, art. 4: reproduction, distribution, adaptation; art. 6(b) requires the notice "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved", shown under every height profile and in the sources).
 - EuroRegionalMap (Open Maps for Europe): open licence (attribution), token in `.env` as `ERM_TOKEN`. Checked 2026-11-24: **Hungary is not in the open 2026 release** (only border segments), so it can't cross-check Hungarian roads; re-check with the next annual release.
 
 ## Layout (inherited from Bornă; changes listed)
@@ -59,5 +60,8 @@ Every new source gets a manifest (`data/raw/<source>/manifest.json`) with licenc
   - `nap.py` replaces Bornă's `register.py` (HG 540 parser): it downloads the subscribed NAP static packages through the documented interface and loads them into `raw.nap_*`.
   - `lrs.py`: if NAP's network package carries official chainage, the reference network is loaded from it and calibration code is used only for OSM-only roads. Otherwise reuse Bornă's calibration.
 - `pipeline/sql/`: schemas `raw` and `szelveny`.
+- Shared with Bornă (keep the copies alike; only `SCHEMA`, imports and the constants below differ):
+  - `gradient.py` / `make gradient` (after attributes): Copernicus DEM GLO-30 (`make download SOURCES=copdem`, HU tiles in `data/raw/copdem/`, never in git or R2; CI keeps them in the Actions cache `copdem-glo30-hu-v1`) sampled every 15 m along each non-local road, bridges/tunnels interpolated, 150 m median + 100 m mean (300 m on M roads), gradient over ±50 m signed in the km direction. `gradient` events `<class>:<mean %>` (NVDB classes) and `szelveny.road_profile` → road JSON `profile`, "Magassági profil" chart, "Emelkedő" colour mode (tiles hold only ≥ 3 %, from zoom 8). Skipped when the DEM is missing.
+  - `sister.py` / `make sister` (after lrs): road ends within 400 m of the national border matched to a Bornă road end within 500 m, from Bornă's public `index.json` + candidate road files; `szelveny.sister_link` → road JSON `sister` → "Folytatás Romániában: DN1 a(z) Bornă oldalon →". Local, cycle, rest and ramp roads are never linked. Never fails the build.
 - `web/`: Astro + MapLibre + PMTiles. Routes: `/` map, `/ut/<szam>` road page, `/kereses?q=M1 12+300`, `/adatok` downloads, `/rolunk` sources, licences and disclaimer. English versions under `/en/`.
 - Hosting: Cloudflare Pages (site) + R2 (tiles and downloads, own subdomain), same as Bornă. Pages caps files at 25 MiB, so big files go on R2.

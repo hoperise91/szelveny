@@ -15,13 +15,13 @@
 1. **Check the 2026-12-07 refresh** rebuilt the data, so the per-segment road class from 2026-12-05 shows on the live map. If not: `make reference lrs local attributes objects qa tiles deploy-data`.
 2. **OSM community, then publish the QA diff** (Phase 3.4: 38 stretches where OSM is > 30 m off or missing, 26 NAP numbers no OSM way carries). Write to talk-hu or the Matrix room first, with the list attached; publish on `/adatok` only after that.
 3. **Map objects from Bornă's batch 1:** interchanges (OSM `motorway_junction`, km on M roads), railway level crossings, border crossings, **ferries** (Danube and Tisza *kompok*, car ferries only, linked to the roads they join), E-road numbers (OSM `network=e-road`), motorway toll sections (e-matrica, check NAP first, else OSM `toll=yes`).
-4. **Gradient** (*Lutning*, emelkedő) **(shared)**: Copernicus GLO-30, same method as Bornă's plan (sample every 10–20 m, ~100 m smoothing, per direction, bridges and tunnels interpolated between their ends, NVDB classes < 3 / 3–5 / 5–7 / 7–10 / > 10 %). Hungary has no open national DEM that's better. Checks: Mátra and Bükk roads (24, 2511), road 11 Dunakanyar hills, M7 at Balaton, M6 near Pécs.
-5. **Height profile on the road page** **(shared)**: height vs km, min/max, total climb both directions.
+4. ✅ 2026-12-12 (`gradient.py`, see CLAUDE.md) **Gradient** (*Lutning*, emelkedő) **(shared)**: Copernicus GLO-30, same method as Bornă's plan (sample every 10–20 m, ~100 m smoothing, per direction, bridges and tunnels interpolated between their ends, NVDB classes < 3 / 3–5 / 5–7 / 7–10 / > 10 %). Hungary has no open national DEM that's better. Checks: Mátra and Bükk roads (24, 2511), road 11 Dunakanyar hills, M7 at Balaton, M6 near Pécs.
+5. ✅ 2026-12-12 **Height profile on the road page** **(shared)**: height vs km, min/max, total climb both directions.
 6. **NAP catalogue again:** 13 of NAP's packages are subscribed. Look for the rest, above all **live roadworks and closures** (DATEX II), then anything on weight limits, winter maintenance or hazardous goods. Check each package's terms as for the first 13 (ÁSZF §32) before subscribing; dynamic data needs a different refresh (hourly or on page load from a small Worker cache, not the weekly run). Ask the owner before adding non-weekly calls to NAP.
 7. **Cycle paths:** NAP's network already includes `kerékpárút`; show them as their own layer (hidden by default), with OSM cycleways for the rest.
 8. **Height and weight limits as objects:** NAP *Hídhasználati feltételek* and *Tehergépjárművekre vonatkozó korlátozások* are already in; show them as map points with the limit, plus OSM `maxheight` where NAP has nothing.
 9. **Smaller layers:** speed cameras (OSM; check whether the police publish the fixed VÉDA locations, and under what terms), bus stops (OSM), dual carriageways from NAP `pkod`.
-10. **Cross-links with Bornă** at the RO–HU border crossings (Phase 5).
+10. ✅ 2026-12-12 **Cross-links with Bornă** at the RO–HU border crossings (`sister.py`, 18 links; Bornă links back).
 
 ---
 

@@ -73,7 +73,7 @@ CREATE TABLE attribute_event (
     type         text NOT NULL CHECK (type IN
                    ('surface', 'lanes', 'maxspeed', 'aadt', 'width', 'bridge', 'tunnel', 'works', 'ten_t', 'eroad',
                     'curve', 'built_up', 'oneway', 'truck_restriction', 'administrator',
-                    'road_class')),
+                    'road_class', 'gradient')),
     value        text NOT NULL,
     carriageway  smallint CHECK (carriageway IN (0, 1, 2)),   -- NAP pkod; NULL: whole road
     source_id    text NOT NULL REFERENCES source,
@@ -82,6 +82,30 @@ CREATE TABLE attribute_event (
     CHECK (km_to >= km_from)
 );
 CREATE INDEX attribute_event_road_idx ON attribute_event (road_id, type, km_from);
+
+-- Height profile along a road (DEM sampled on the centreline, smoothed): km and height arrays,
+-- NULL between pieces of the road; total climb in the km direction (up_m) and against it (down_m).
+CREATE TABLE road_profile (
+    road_id      integer PRIMARY KEY REFERENCES road ON DELETE CASCADE,
+    km           real[] NOT NULL,
+    h            real[] NOT NULL,
+    up_m         integer NOT NULL,
+    down_m       integer NOT NULL,
+    source_id    text NOT NULL REFERENCES source,
+    source_date  date NOT NULL,
+    licence      text NOT NULL
+);
+
+-- Where a road continues on the sister site across the border (sister.py): its key and number.
+CREATE TABLE sister_link (
+    road_id      integer NOT NULL REFERENCES road ON DELETE CASCADE,
+    km           numeric(9,3) NOT NULL,
+    sister       text NOT NULL,
+    key          text NOT NULL,
+    ref          text NOT NULL,
+    category     text,
+    distance_m   integer
+);
 
 -- Point objects at a szelvény position (km posts, bridges, rest areas, bus stops, …).
 CREATE TABLE point_object (

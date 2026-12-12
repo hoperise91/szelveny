@@ -29,6 +29,9 @@ WEB_DATA = ROOT / "web" / "public" / "data"
 MIN_ZOOM = {"M": 5, "F": 5, "OK": 8, "BK": 10, "ramp": 11, "rest": 11, "cycle": 11, "local": 11}
 OBJECT_MIN_ZOOM = {"border": 6, "ferry": 6, "junction": 8, "toll": 8, "rest_area": 9,
                    "level_crossing": 11, "bridge": 11, "km_post": 12}
+# Attribute layers that only make sense closer in (keeps the PMTiles lean): gradient stretches
+# are short and many.
+LAYER_MIN_ZOOM = {"gradient": 8}
 COORD_DECIMALS = 6          # ~0.1 m
 SIMPLIFY_M = 2              # per-road JSON geometry, in EOV
 
@@ -135,15 +138,21 @@ def export_tiles(conn, tmp: Path) -> None:
                               ("maxspeed", "maxspeed", "value"),
                               ("aadt", "aadt", "value::int"),
                               ("width", "width", WIDTH_M_SQL),
-                              ("lanes", "lanes", "nullif(substring(value from '^[0-9]+'), '')::int")):
+                              ("lanes", "lanes", "nullif(substring(value from '^[0-9]+'), '')::int"),
+                              ("gradient", "gradient",
+                               ("array_position(ARRAY['0_3','3_5','5_7','7_10','10_'], "
+                                "split_part(value, ':', 1)) - 1"))):
         layers[layer] = _geojsonseq(conn, tmp / f"{layer}.geojsonl", f"""
             SELECT json_build_object(
                 'type', 'Feature',
-                'tippecanoe', json_build_object('minzoom', {minzoom.replace('r.category', 'x.category')}),
+                'tippecanoe', json_build_object('minzoom', greatest(
+                    {minzoom.replace('r.category', 'x.category')}, {LAYER_MIN_ZOOM.get(layer, 0)})),
                 'properties', json_build_object('v', {value}, 't', x.category, 's', x.source_id),
                 'geometry', ST_AsGeoJSON(x.geom, {COORD_DECIMALS})::json)
             FROM ({EVENT_GEOM_SQL}) x
-            WHERE NOT ST_IsEmpty(x.geom) AND {value} IS NOT NULL""", (typ,))
+            WHERE NOT ST_IsEmpty(x.geom) AND {value} IS NOT NULL
+              -- gradient: only from 3 percent; the map draws the rest of the road in the flat colour
+              AND (x.type <> 'gradient' OR split_part(x.value, ':', 1) <> '0_3')""", (typ,))
     # Point objects (level crossings, interchanges, borders, tolls) with their road and km.
     layers["objects"] = _geojsonseq(conn, tmp / "objects.geojsonl", f"""
         SELECT json_build_object(
@@ -230,6 +239,19 @@ def export_roads(conn) -> int:
             ORDER BY road_id, km"""):
         objects.setdefault(road_id, []).append([float(km), typ, name, ref, extra])
 
+    sister: dict[int, list] = {}
+    for road_id, km, site, key, ref, category in conn.execute("""
+            SELECT road_id, km, sister, key, ref, category FROM szelveny.sister_link
+            ORDER BY road_id, km"""):
+        sister.setdefault(road_id, []).append([float(km), site, key, ref, category])
+
+    profiles: dict[int, dict] = {}
+    for road_id, km, h, up, down in conn.execute(
+            "SELECT road_id, km, h, up_m, down_m FROM szelveny.road_profile"):
+        profiles[road_id] = {"km": [None if v is None else round(v, 3) for v in km],
+                             "h": [None if v is None else round(v) for v in h],
+                             "up": up, "down": down}
+
     geo_counties: dict[int, list[str]] = {}
     for road_id, names in conn.execute("""
             SELECT s.road_id, array_agg(DISTINCT c.name)
@@ -264,6 +286,10 @@ def export_roads(conn) -> int:
             "attributes": attrs.get(road_id, {}),
             "objects": objects.get(road_id, []),  # [km, type, name, ref, details]
         }
+        if road_id in sister:
+            doc["sister"] = sister[road_id]  # [km, site, key, ref, category]: continues abroad
+        if road_id in profiles:
+            doc["profile"] = profiles[road_id]  # km, h (m, None between pieces), up/down (m)
         mix = class_mix(doc["attributes"].get("road_class", []))
         if len(mix) > 1:
             doc["road_classes"] = mix  # [[class, km], …], longest first

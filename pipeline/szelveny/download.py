@@ -236,11 +236,53 @@ def download_ksh() -> None:
     print(f"ksh: saved {', '.join(files)} ({version})")
 
 
+# Copernicus DEM GLO-30 (30 m), as Cloud Optimized GeoTIFFs on the AWS open data registry.
+COPDEM = "https://copernicus-dem-30m.s3.amazonaws.com/"
+# Required notice for adapted data (GLO-30-F licence, art. 6(b); docs/legal/Copernicus_DEM_licences_2026-12-12.pdf).
+COPDEM_ATTRIBUTION = ("produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus "
+                      "Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European "
+                      "Union and ESA; all rights reserved")
+
+
+def download_copdem() -> None:
+    """Copernicus DEM GLO-30 1° tiles over the bbox, for gradients and height profiles. Static
+    (one release), so tiles already on disk are kept; ~1 GB, never committed or published."""
+    import math
+    names = set(http.get(COPDEM + "tileList.txt", timeout=60).text.split())
+    d = sources.raw_dir("copdem")
+    files = []
+    w, s_, e, n = HU_BBOX
+    for lat in range(math.floor(s_), math.floor(n) + 1):
+        for lon in range(math.floor(w), math.floor(e) + 1):
+            name = f"Copernicus_DSM_COG_10_N{lat:02d}_00_E{lon:03d}_00_DEM"
+            if name not in names:
+                continue
+            out = d / f"{name}.tif"
+            if not out.exists():
+                print(f"copdem: fetching {name}…", flush=True)
+                _fetch_file(f"{COPDEM}{name}/{name}.tif", out)
+            files.append(out.name)
+    sources.write_manifest(
+        "copdem",
+        name="Copernicus DEM GLO-30 (AWS open data registry)",
+        url="https://registry.opendata.aws/copernicus-dem/",
+        licence="Copernicus DEM GLO-30-F Full, Free & Open licence",
+        attribution=COPDEM_ATTRIBUTION,
+        version="GLO-30 2021_1",
+        files=sorted(files),
+        terms_url="https://dataspace.copernicus.eu/sites/default/files/media/files/2025-06/"
+                  "copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf",
+        terms_date="2026-12-12",
+    )
+    print(f"copdem: {len(files)} tiles")
+
+
 SOURCES = {
     "osm": download_osm,
     "overture": download_overture,
     "gisco": download_gisco,
     "ksh": download_ksh,
+    "copdem": download_copdem,
 }
 
 
