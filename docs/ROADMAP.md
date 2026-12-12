@@ -1,12 +1,27 @@
 # Szelvény — Hungary's open road database
-### Roadmap (HU / EN), sister site to Szelvény
+### Roadmap (HU / EN), sister site to Bornă
 
-> **Working name:** **Szelvény** (*chainage*). Its core feature is finding any position on the national road network as "M1 12+300", just as Szelvény does with "DN1 km 27+400".
+> **Working name:** **Szelvény** (*chainage*). Its core feature is finding any position on the national road network as "M1 12+300", just as Bornă does with "DN1 km 27+400".
 > **Alternative:** *Kilométerkő* (kilometre stone).
 > **Domain:** **szelvenykm.hu** (chosen 2026-11-24, like bornakm.ro; szelveny.hu is taken). Data on `data.szelvenykm.hu`, contact `contact@szelvenykm.hu`.
 > **Tagline:** *Magyarország nyílt közúti adatbázisa* / *Hungary's open road database*
 
-**Key difference from Szelvény:** Hungary's official road data (Magyar Közút's National Road Databank, OKA) is published through the **NAP portal** under terms that allow republication (ÁSZF 2024-03-01 §32). So the official network is the *starting point* here, not the gap. Local roads come from OSM.
+**Key difference from Bornă:** Hungary's official road data (Magyar Közút's National Road Databank, OKA) is published through the **NAP portal** under terms that allow republication (ÁSZF 2024-03-01 §32). So the official network is the *starting point* here, not the gap. Local roads come from OSM.
+
+
+## Progress and next steps (updated 2026-12-12)
+**Phases 0–4 done, Phase 5 mostly done: live on https://szelvenykm.hu since 2026-11-25.** **No traffic-sign layer** (owner, 2026-12-12). Shared work with Bornă is marked **(shared)**: build it once, as a module both pipelines can use (like `curves.py`).
+
+1. **Check the 2026-12-07 refresh** rebuilt the data, so the per-segment road class from 2026-12-05 shows on the live map. If not: `make reference lrs local attributes objects qa tiles deploy-data`.
+2. **OSM community, then publish the QA diff** (Phase 3.4: 38 stretches where OSM is > 30 m off or missing, 26 NAP numbers no OSM way carries). Write to talk-hu or the Matrix room first, with the list attached; publish on `/adatok` only after that.
+3. **Map objects from Bornă's batch 1:** interchanges (OSM `motorway_junction`, km on M roads), railway level crossings, border crossings, **ferries** (Danube and Tisza *kompok*, car ferries only, linked to the roads they join), E-road numbers (OSM `network=e-road`), motorway toll sections (e-matrica, check NAP first, else OSM `toll=yes`).
+4. **Gradient** (*Lutning*, emelkedő) **(shared)**: Copernicus GLO-30, same method as Bornă's plan (sample every 10–20 m, ~100 m smoothing, per direction, bridges and tunnels interpolated between their ends, NVDB classes < 3 / 3–5 / 5–7 / 7–10 / > 10 %). Hungary has no open national DEM that's better. Checks: Mátra and Bükk roads (24, 2511), road 11 Dunakanyar hills, M7 at Balaton, M6 near Pécs.
+5. **Height profile on the road page** **(shared)**: height vs km, min/max, total climb both directions.
+6. **NAP catalogue again:** 13 of NAP's packages are subscribed. Look for the rest, above all **live roadworks and closures** (DATEX II), then anything on weight limits, winter maintenance or hazardous goods. Check each package's terms as for the first 13 (ÁSZF §32) before subscribing; dynamic data needs a different refresh (hourly or on page load from a small Worker cache, not the weekly run). Ask the owner before adding non-weekly calls to NAP.
+7. **Cycle paths:** NAP's network already includes `kerékpárút`; show them as their own layer (hidden by default), with OSM cycleways for the rest.
+8. **Height and weight limits as objects:** NAP *Hídhasználati feltételek* and *Tehergépjárművekre vonatkozó korlátozások* are already in; show them as map points with the limit, plus OSM `maxheight` where NAP has nothing.
+9. **Smaller layers:** speed cameras (OSM; check whether the police publish the fixed VÉDA locations, and under what terms), bus stops (OSM), dual carriageways from NAP `pkod`.
+10. **Cross-links with Bornă** at the RO–HU border crossings (Phase 5).
 
 ---
 
@@ -36,7 +51,7 @@
 
 **Decision gate:** open the national network package and look for **chainage fields** (road number + start/end szelvény per section).
 - **Present →** the reference network is official from the start; Phase 3 shrinks to loading and QA. Estimate: **~2 weeks** to public beta at 6–10 h/week.
-- **Absent →** reuse Szelvény's calibration (control points: section ends, KIRA-style km posts in OSM, counting-station sections). Estimate: **~4 weeks**.
+- **Absent →** reuse Bornă's calibration (control points: section ends, KIRA-style km posts in OSM, counting-station sections). Estimate: **~4 weeks**.
 
 **Result (2026-11-24): Present.** *Országos közúthálózat* (GeoPackage, 22,341 sections, native EPSG:23700) has `kszam` (road number), `pkod` (carriageway 0/1/2), `kutka` (category), `kszelv`/`vszelv` (start/end szelvény as `"km + m"`, e.g. `"2 + 548"`) and `szho` (registered length, m) on every row. Geometry check: 98% of sections are within 2% of `szho` and per-category totals agree within ~1 km (36,250 km incl. both carriageways of dual roads, cycle paths and junction ramps). The attribute packages use the same `kszam`/`pkod`/`kszelv`/`vszelv` keys, so they attach as linear events without map matching.
 
@@ -50,10 +65,10 @@
 Open product items: Phase 4 search page (`/kereses` answer panel), per-county downloads (NAP and OSM layers as separate files, the NC tables labelled), local-street search (later, owner's call), contacting the OSM community about `nap_osm_offsets.csv` (not now).
 
 ## Phase 1: Fork and strip Bornă (one session)
-1. Copy the Szelvény repo into this folder (fresh git history, MIT licence kept, credit Szelvény in the README).
+1. Copy the Bornă repo into this folder (fresh git history, MIT licence kept, credit Bornă in the README).
 2. Rename the package and schema `szelveny` → `szelveny`. Swap `romania.py` → `hungary.py` (ISO 3166-2:HU) and set `config.py` to EPSG:23700 and the HU bbox.
 3. Remove Romania-only parts: the HG 540 register, CESTRIN/END AADT, INS, ANCPI.
-4. Web: switch the default language to Hungarian, routes `/ut/`, `/kereses`, `/adatok`, `/rolunk`, new name and colours. Keep Szelvény's calm UI.
+4. Web: switch the default language to Hungarian, routes `/ut/`, `/kereses`, `/adatok`, `/rolunk`, new name and colours. Keep Bornă's calm UI.
 5. `make check-tools`, tests green, an empty site deploys.
 
 **Done 2026-11-24** (deploy pending step 4 of Phase 0: domain, Pages project, R2 bucket). Notes:
@@ -93,7 +108,7 @@ All downloads write manifests (licence, terms URL and date, attribution). NAP fe
 1. Load the NAP national network as `szelveny.road` / `road_segment` with official chainage (`km_quality = official`).
 2. OSM roads not in NAP (local and municipal) are added as `km_quality = none`, identified by name + settlement.
 3. Attach the NAP attribute packages as linear events (lanes, speed limits, built-up sections, one-way) and point objects (bridges, rest areas, bus stops).
-4. **QA report** (as in Szelvény): NAP length vs KSH per county, NAP vs OSM geometry offsets, NAP vs EuroRegionalMap road numbers, and a list of differences that could also help the Hungarian OSM community. That community already compares OSM with NAP; contact them via the talk-hu list or the Matrix room before publishing a diff.
+4. **QA report** (as in Bornă): NAP length vs KSH per county, NAP vs OSM geometry offsets, NAP vs EuroRegionalMap road numbers, and a list of differences that could also help the Hungarian OSM community. That community already compares OSM with NAP; contact them via the talk-hu list or the Matrix room before publishing a diff.
 5. Checkpoints: `tests/lrs_checkpoints.csv` with ~30 known positions (km posts on Mapillary, bridge ends). Target ±20 m on official sections.
 
 **Done 2026-11-24** (`make reference lrs local attributes objects qa`):
@@ -103,7 +118,9 @@ All downloads write manifests (licence, terms URL and date, attribution). NAP fe
 - 3.4 QA (`data/out/qa/README.md`): NAP vs KSH per county within ±0.6% except Szabolcs-Szatmár-Bereg (+2.0%); NAP vs OSM geometry median 0.2 m, 99.9% within 10 m; 38 stretches where OSM is > 30 m off or missing; 26 NAP numbers no OSM way carries. Not published: contact the OSM community first. NAP vs EuroRegionalMap is not possible: Hungary is not in the open release.
 - 3.5 `tests/lrs_checkpoints.csv`: 29 NAP km posts (4 categories, 20 counties), all within 20 m (median 0–5 m). NAP km posts overall: median 1.3 m; OSM km posts (independent): median 17.7 m.
 
-## Phase 4: Portal MVP
+## Phase 4: Portal MVP ✅
+**Done: live on https://szelvenykm.hu since 2026-11-25** (Pages + R2 on `data.szelvenykm.hu`, English under `/en/`, Search Console + Bing with the sitemap 2026-11-26). Per-segment road class (autópálya / autóút / main / összekötő út) and 6/14 px map snapping added 2026-12-05.
+
 - `/`: map with toggles (road class, speed limit, lanes, built-up areas, bridges).
 - `/ut/M1`: road page with official length, counties crossed, a szelvény strip diagram and attributes.
 - `/kereses?q=M1 12+300`: position lookup → pin + section panel (value · source · date · licence).
@@ -111,17 +128,19 @@ All downloads write manifests (licence, terms URL and date, attribution). NAP fe
 - `/rolunk`: sources, licences, the ÁSZF credit line, the "informational, not an official source" disclaimer, error reporting.
 - English under `/en/`. Deploy to Pages + R2, cookieless analytics.
 
-## Phase 5: Refresh and depth
-- Weekly GitHub Actions refresh (NAP credentials as secrets), with a change report like Szelvény's.
+## Phase 5: Refresh and depth ◐
+**Done:** weekly refresh in GitHub Actions (`.github/workflows/weekly-refresh.yml`, Mondays 03:00 UTC), last good NAP copy kept, R2 keeps refresh-only files when a local build lacks them (2026-12-05). **Open:** the items below that are not ticked, and the plan at the top.
+
+- Weekly GitHub Actions refresh (NAP credentials as secrets), with a change report like Bornă's.
 - Keep the last good NAP snapshot if a fetch fails or the account is suspended (ÁSZF §38).
 - Traffic: station-based AADT if NAP or kozadatportal provide it (check the licence of each).
-- Optional: cross-links between Szelvény and Szelvény at the RO–HU border crossings.
+- Optional: cross-links between Bornă and Szelvény at the RO–HU border crossings.
 
 ## Phase 6: Only if needed
 Requests to Magyar Közút (for example, OKA attributes not on NAP, or pavement condition), using the live site as the calling card. Ask the owner first.
 
-## Hosting (free tier, as Szelvény)
+## Hosting (free tier, as Bornă)
 Cloudflare Pages (site) + R2 (tiles and downloads; 10 GB and 10M reads/month free, no egress fees) + GitHub Actions. Running cost: the domain only.
 
 ## First Claude Code prompt
-> Read CLAUDE.md and docs/ROADMAP.md. Do Phase 1: copy ~/Claude/szelveny into this folder as a fresh repo (exclude data/, web/dist, caches, .env), rename szelveny→szelveny, set EPSG:23700 and the HU bbox, replace romania.py with hungary.py, remove the Romania-only sources, and switch the web UI to Hungarian default with English at /en/. Stop after the tests pass and show me the tree and what you removed.
+> Read CLAUDE.md and docs/ROADMAP.md. Do Phase 1: copy ~/Claude/borna into this folder as a fresh repo (exclude data/, web/dist, caches, .env), rename borna→szelveny, set EPSG:23700 and the HU bbox, replace romania.py with hungary.py, remove the Romania-only sources, and switch the web UI to Hungarian default with English at /en/. Stop after the tests pass and show me the tree and what you removed.
