@@ -21,7 +21,7 @@ const layers = [
     data-road-url={routes[lang].road}
   >
     <h1 class="visually-hidden">Szelvény: {s.tagline}</h1>
-    <aside class="side" aria-label={s.browse_counties}>
+    <aside class="side" id="side" aria-label={s.browse_counties}>
       <button type="button" class="sheet-handle" id="sheet-handle" aria-expanded="false"
         aria-label={s.sheet_toggle}><span></span></button>
       <form class="search" role="search" id="search-form">
@@ -46,6 +46,10 @@ const layers = [
     </aside>
 
     <div class="map-wrap">
+      <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true" aria-controls="side"
+        aria-label={s.side_hide} title={s.side_hide} data-hide={s.side_hide} data-show={s.side_show}>
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <div id="map" class="map" role="region" aria-label={s.nav_map}></div>
       <div class="colour-by">
         <button type="button" class="colour-btn" id="colour-btn" aria-haspopup="true" aria-expanded="false"
@@ -159,6 +163,18 @@ const layers = [
   .msg { color: var(--ink-2); padding: 8px 2px; }
 
   .map-wrap { position: relative; min-width: 0; }
+  /* Desktop: a tab on the panel's edge hides it (more map) and brings it back. */
+  .app.side-hidden { grid-template-columns: 1fr; }
+  .app.side-hidden .side { display: none; }
+  .side-toggle {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 3;
+    width: 22px; height: 56px; padding: 0; display: grid; place-items: center; cursor: pointer;
+    background: var(--panel); color: var(--ink-2); border: 1px solid var(--line); border-left: 0;
+    border-radius: 0 8px 8px 0; box-shadow: 2px 0 6px rgba(0, 0, 0, .12);
+  }
+  .side-toggle:hover { color: var(--ink); }
+  .side-toggle svg { transition: transform .2s ease; }
+  .app.side-hidden .side-toggle svg { transform: rotate(180deg); }
   .map-wrap .map { position: absolute; inset: 0; background: var(--paper); } /* beats .maplibregl-map */
   .colour-by { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; }
   .colour-btn {
@@ -198,7 +214,7 @@ const layers = [
   .near .dot { transform: translateY(1px); }
   .near .dot, .data-row .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px #fff inset; }
   .legend-box {
-    position: absolute; left: 12px; bottom: calc(28px + var(--sheet-visible, 0px)); border-radius: 10px;
+    position: absolute; left: 30px; bottom: calc(28px + var(--sheet-visible, 0px)); border-radius: 10px;
     background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: var(--shadow);
     border: 1px solid var(--line); font-size: 12.5px; min-width: 150px; transition: bottom .25s ease;
   }
@@ -298,6 +314,8 @@ const layers = [
 
   /* Phones: the map fills the screen; the sidebar is a bottom sheet over it (peek = search bar). */
   @media (max-width: 860px) {
+    .side-toggle { display: none; }
+    .app.side-hidden .side { display: flex; }
     .app { display: block; position: relative; --sheet-peek: 78px; }
     .map-wrap { position: absolute; inset: 0; }
     .side {

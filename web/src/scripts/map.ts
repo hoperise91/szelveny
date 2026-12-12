@@ -157,6 +157,24 @@ export function initMap(root: HTMLElement) {
   phone.addEventListener("change", () => setSheet(sheetOpen));
   setSheet(false);
 
+  // ---- desktop: the panel can be hidden for more map (remembered) ----------------------------
+  const sideToggle = root.querySelector<HTMLButtonElement>("#side-toggle")!;
+  function setSide(shown: boolean, remember = true) {
+    root.classList.toggle("side-hidden", !shown);
+    sideToggle.setAttribute("aria-expanded", String(shown));
+    const label = (shown ? sideToggle.dataset.hide : sideToggle.dataset.show) ?? "";
+    sideToggle.setAttribute("aria-label", label);
+    sideToggle.title = label;
+    if (remember) store("szelveny.side", shown ? "shown" : "hidden");
+    map.resize();
+  }
+  sideToggle.addEventListener("click", () => setSide(root.classList.contains("side-hidden")));
+  if (stored("szelveny.side") === "hidden") setSide(false, false);
+  // A road or list opened from the map brings the panel back, so its details are visible.
+  new MutationObserver(() => {
+    if (root.classList.contains("side-hidden") && !view.querySelector('[data-view="home"]')) setSide(true);
+  }).observe(view, { childList: true });
+
   const legendBox = root.querySelector<HTMLElement>("#legend-box")!;
   const legendHead = root.querySelector<HTMLButtonElement>("#legend-head")!;
   function setLegend(open: boolean) {
