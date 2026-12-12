@@ -26,7 +26,9 @@ esac
 {
   echo "=== $(date '+%F %T') weekly fetch"
   make download SOURCES=osm
-  make snapshot-raw
+  # Not nap: only the weekly CI run fetches NAP and saves its copy; the Mac's local copy is
+  # older and would hide the last retrieval from the weekly guard (ÁSZF §37).
+  make snapshot-raw SAVED_SOURCES="osm gisco ksh"
   touch "$stamp"
   echo "=== done"
 } >> "$log" 2>&1

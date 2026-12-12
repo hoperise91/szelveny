@@ -80,6 +80,9 @@ jobs:
           # or the account is suspended (ÁSZF §38).
           make restore-raw S=nap || true
           make nap || echo nap >> data/out/refresh/fallbacks
+          # Save what NAP gave us (or the restored copy), so next week's guard sees this
+          # retrieval date: without it every run fetched again (ÁSZF §37: at most weekly).
+          make snapshot-raw SAVED_SOURCES=nap || echo "nap: could not save the copy to the private bucket"
 
       - name: Build the network
         run: |
