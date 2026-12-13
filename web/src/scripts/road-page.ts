@@ -8,7 +8,7 @@ import { MAPLIBRE_HU, type Strings } from "../lib/i18n";
 import {
   CATEGORY_COLOR, type Quality, type Road, type Source, fetchRoad, fetchSources,
   formatKm, formatLength, hasStaticPage, parseQuery, qualityShares, classLabel, classSummary, roadHeading,
-  sisterHref, SISTER_SITES,
+  sisterHref, SISTER_SITES, locate, measure,
 } from "../lib/roads";
 import { liveStrip } from "../lib/strip";
 import { liveProfile } from "../lib/profile";
@@ -63,7 +63,11 @@ export async function initRoadPage(root: HTMLElement) {
     ${road.lrs.status === "osm_only" ? `<p class="rp-note" style="margin:-12px 0 18px">${esc(s.osm_only_note)}</p>` : ""}
 
     <div class="rp-grid">
-      <div class="rp-map" id="rp-map">${onMap ? "" : `<p class="msg" style="padding:16px">${esc(s.not_on_map)}</p>`}</div>
+      <div class="rp-plan">
+        <div class="rp-map" id="rp-map">${onMap ? "" : `<p class="msg" style="padding:16px">${esc(s.not_on_map)}</p>`}</div>
+        ${onMap && road.profile ? `<div class="card rp-profile"><h2 class="rp-profile-h">${esc(s.profile_title)}</h2>
+          <div id="rp-profile"></div></div>` : ""}
+      </div>
       <div class="card">
         <dl class="rp-facts">
           <dt>${esc(s.official_length)}</dt><dd>${formatLength(road.length_official, lang)}</dd>
@@ -89,9 +93,6 @@ export async function initRoadPage(root: HTMLElement) {
       <div class="card rp-strip"><div id="rp-strip"></div></div>
       <p class="rp-note">${esc(s.strip_note)}</p>` : ""}
 
-    ${onMap && road.profile ? `<h2>${esc(s.profile_title)}</h2>
-      <div class="card rp-strip"><div id="rp-profile"></div></div>` : ""}
-
     ${objectsSection(road, s)}
 
     ${Object.keys(road.attributes).length ? `<h2>${esc(s.details_all)}</h2>
@@ -110,14 +111,17 @@ export async function initRoadPage(root: HTMLElement) {
 
   if (!onMap) return;
   liveStrip(root.querySelector<HTMLElement>("#rp-strip")!, road, s, { hide: details ? [] : ["quality"] });
-  const profileEl = root.querySelector<HTMLElement>("#rp-profile");
-  if (profileEl) liveProfile(profileEl, road, s, lang);
   root.querySelector("#rp-goto")!.addEventListener("submit", (e) => {
     e.preventDefault();
     const v = (e.currentTarget as HTMLFormElement).querySelector("input")!.value;
     const p = parseQuery(`${road.ref} ${v}`);
     if (p.km != null) location.href = `${mapUrl}?r=${encodeURIComponent(road.key)}&km=${p.km}`;
   });
+
+  // The profile first: it works even where the map can't start (no WebGL).
+  let showOnMap: (km: number | null) => void = () => {};
+  const profileEl = root.querySelector<HTMLElement>("#rp-profile");
+  const profile = profileEl ? liveProfile(profileEl, road, s, lang, (km) => showOnMap(km)) : null;
 
   maplibregl.setWorkerUrl(workerUrl);
   const map = new maplibregl.Map({
@@ -130,6 +134,20 @@ export async function initRoadPage(root: HTMLElement) {
     cooperativeGestures: true,
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
+
+  // Map and longitudinal profile follow each other: the mouse on one shows the same km on the other.
+  const cursor = new maplibregl.Marker({ element: Object.assign(document.createElement("div"), { className: "km-cursor" }) });
+  showOnMap = (km) => {
+    const at = km == null ? null : locate(road, km);
+    if (at) cursor.setLngLat(at.point as LngLatLike).addTo(map); else cursor.remove();
+  };
+  map.on("mousemove", (e) => {
+    const m = measure(road, [e.lngLat.lng, e.lngLat.lat]);
+    const near = m && Math.hypot(...(() => { const q = map.project(m.point as LngLatLike); return [q.x - e.point.x, q.y - e.point.y]; })()) <= 20;
+    if (m && near) { cursor.setLngLat(m.point as LngLatLike).addTo(map); profile?.setCursor(m.km); }
+    else { cursor.remove(); profile?.setCursor(null); }
+  });
+  map.getCanvasContainer().addEventListener("mouseleave", () => { cursor.remove(); profile?.setCursor(null); });
   map.on("load", () => {
     map.addSource("road", {
       type: "geojson",

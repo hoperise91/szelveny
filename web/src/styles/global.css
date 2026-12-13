@@ -132,6 +132,12 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing:
 .profile .tick { font: 10.5px var(--font-mono); fill: var(--ink-3); }
 .profile .pf-area { fill: #b08a5a; opacity: .25; }
 .profile .pf-line { fill: none; stroke: #8a6a40; stroke-width: 1.6; stroke-linejoin: round; }
+.profile .pf-hit { fill: transparent; cursor: crosshair; }
+.profile .pf-cursor line { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.profile .pf-cursor circle { fill: #ffcf33; stroke: #1d1c1a; stroke-width: 1.5; }
+.profile .pf-label { font: 600 11px var(--font-mono); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.km-cursor { width: 14px; height: 14px; border-radius: 50%; background: #ffcf33; border: 2px solid #1d1c1a;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .8); pointer-events: none; }
 
 /* ---- content pages ---- */
 .page { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
